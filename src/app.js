@@ -50,7 +50,7 @@ async function copy(t, b) { let ok = true; try { await navigator.clipboard.write
 const libs = {}, J = 'https://cdn.jsdelivr.net/npm/';
 const lib = (k, src) => libs[k] || (libs[k] = new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => { delete libs[k]; no(new Error('تعذر تحميل أداة مطلوبة. تأكد من الإنترنت ثم أعد المحاولة.')); }; document.head.append(s); }));
 const LOGO = '<svg viewBox="0 0 64 64" width="44" aria-hidden="true"><path d="M15 6h24l11 11v41H15z" fill="#15445a"/><path d="M39 6v11h11z" fill="#c1b489"/><path d="M22 26h20M22 33h20" stroke="#fff" stroke-width="3"/><path d="M22 47c4-8 7-7 6-1s5 3 7-1 4 2 8 0" stroke="#5fdcd6" stroke-width="3" fill="none" stroke-linecap="round"/></svg>';
-function head(o) { S = o || {}; $('#hS').textContent = S.school || 'تعاميم وإقرارات بدل الورق'; $('#hL').innerHTML = imgOk(S.logo) ? `<img alt="شعار المدرسة" src="${S.logo}">` : LOGO; $('#hO').classList.toggle('hide', !o || !o.out); $('#hO').onclick = o && o.out; $('#demo').classList.toggle('hide', dep !== 'demo'); }
+function head(o) { S = o || {}; $('#hS').textContent = S.school || 'تعاميم وإقرارات بدل الورق'; $('#hL').innerHTML = imgOk(S.logo) ? `<img alt="شعار المدرسة" src="${S.logo}">` : LOGO; $('#hO').classList.toggle('hide', !o || !o.out); $('#hO').onclick = o && o.out; $('#demo').classList.toggle('hide', dep !== 'demo'); $('#hI').classList.toggle('hide', !canInstall()); }
 const wait = (t = 'جارٍ التحميل…') => app.innerHTML = `<div class="wrap nar"><div class="c mut" role="status">${t}</div></div>`;
 const chipDue = c => c.due && c.status === 'open' ? `<span class="tag ${c.due < today() ? 'r' : 'x'}">${c.due < today() ? 'انتهى موعده' : 'آخر موعد'} ${esc(hij(pD(c.due)))}</span>` : '';
 
@@ -131,6 +131,34 @@ async function copyPdf(c, r, file) {
 }
 async function giveCopy(c, r, getFile) { const b = await busy('جارٍ تجهيز ملف PDF…', async () => copyPdf(c, r, c.file ? await getFile() : null)); giveFile(b, fname(c.title + ' - ' + r.name) + '.pdf'); }
 
+/* ===== التثبيت كتطبيق =====
+   أندرويد والكمبيوتر: manifest، والتطبيق يشارك المتصفح تخزينه فيعرف صاحبه.
+   آيباد وآيفون: تخزين التطبيق منفصل عن Safari، لذلك لا نضع manifest ليبقى عنوان الأيقونة هو الرابط الشخصي نفسه. */
+const IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+const ANDROID = /Android/.test(navigator.userAgent), IPHONE = /iPhone/.test(navigator.userAgent);
+const installed = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+const canInstall = () => /^https?:$/.test(location.protocol) && !window.claude && dep !== 'demo' && !installed();
+let bip = null;
+if (/^https?:$/.test(location.protocol) && !window.claude) {
+  if (!IOS) { const l = document.createElement('link'); l.rel = 'manifest'; l.href = 'manifest.json'; document.head.append(l); }
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); bip = e; const b = $('#inGo'); if (b) b.classList.remove('hide'); });
+addEventListener('appinstalled', () => { bip = null; $('#hI').classList.add('hide'); });
+const INS = {
+  ios: ['افتح رابطك في متصفح <b>Safari</b>.', 'اضغط زر <b>المشاركة</b> (مربع يخرج منه سهم للأعلى). إن لم تجده فاضغط زر النقاط الثلاث أولًا.', 'مرّر القائمة واختر <b>إضافة إلى الشاشة الرئيسية</b> (Add to Home Screen).', 'إذا ظهر خيار <b>فتح كتطبيق ويب</b> فاتركه مفعّلًا، ثم اضغط <b>إضافة</b>.', 'افتح المنصة من الأيقونة، واكتب آخر 4 أرقام من جوالك مرة واحدة.'],
+  android: ['افتح رابطك في متصفح <b>Chrome</b>.', 'اضغط زر <b>تثبيت</b> أعلى الصفحة، ثم <b>تثبيت الآن</b>، ثم وافق.', 'إذا لم يظهر الزر فاضغط النقاط الثلاث في المتصفح، ثم <b>إضافة إلى الشاشة الرئيسية</b> (Add to Home screen) أو <b>تثبيت التطبيق</b> (Install app).', 'افتح المنصة من الأيقونة بين تطبيقاتك.'],
+  pc: ['افتح المنصة في <b>Chrome</b> أو <b>Edge</b>.', 'اضغط زر <b>تثبيت</b> أعلى الصفحة، ثم <b>تثبيت الآن</b>. وإن لم يظهر فاضغط أيقونة التثبيت في شريط العنوان.']
+};
+const steps = l => `<ol class="stp">${l.map(x => `<li>${x}</li>`).join('')}</ol>`;
+function installApp() {
+  const k = IOS ? 'ios' : ANDROID ? 'android' : 'pc', N = {ios:IPHONE ? 'على الآيفون' : 'على الآيباد والآيفون', android:'على أندرويد', pc:'على الكمبيوتر'};
+  if (IOS && dep && dep !== 'demo') { const m = me(), t = !/^#a=/.test(location.hash) && m; if (t) try { history.replaceState(null, '', '#s=' + dep + '&t=' + m.t); } catch (e) {} }
+  modal(`<h3>ثبّت المنصة على جهازك</h3><p>تظهر أيقونتها بين تطبيقاتك وتفتح مباشرة، دون متجر.</p>${IOS && !dep ? '<div class="m a">افتح رابطك الخاص أولًا ثم ثبّت من صفحته، حتى تفتح الأيقونة على تعاميمك.</div>' : ''}<button class="b p w ${bip ? '' : 'hide'}" id="inGo">تثبيت الآن</button><h3 style="margin-top:16px">${N[k]}</h3>${steps(k === 'ios' ? INS.ios : INS[k].filter((x, i) => i || k === 'pc'))}${Object.keys(N).filter(x => x !== k).map(x => `<details style="margin-top:10px"><summary style="cursor:pointer;font-weight:700;padding:8px 0">${x === 'ios' ? 'على الآيباد والآيفون' : N[x]}</summary>${steps(INS[x])}</details>`).join('')}<button class="b" data-x style="margin-top:14px">إغلاق</button>`);
+  $('#inGo').onclick = async () => { const e = bip; if (!e) return; bip = null; closeM(); e.prompt(); try { await e.userChoice; } catch (x) {} };
+}
+$('#hI').onclick = installApp;
+
 /* ===== التعليمات: مصدر واحد لصفحة التركيب وتبويب الإعدادات وملف PDF ===== */
 const ltr = t => `<span dir="ltr">${t}</span>`;
 const GUIDE = [
@@ -139,6 +167,8 @@ const GUIDE = [
   {t:'3. اربطه بالمنصة', s:['في موقع المنصة اضغط <b>ركّبها لمدرستك مجانًا</b>، والصق الرابط في الخانة، ثم اضغط <b>اختبار الرابط والمتابعة</b>.', 'اكتب اسم المدرسة واختر كلمة مرور للمسؤول، واحفظها.']},
   {t:'استخدام المسؤول', s:['أضف المعلمين من ملف Excel فيه الاسم والجوال، أو يدويًا.', 'من <b>تعميم جديد</b> اختر «للاطلاع» أو «إقرار بتوقيع»، واكتب النص أو ارفع ملف PDF أو صورة، ثم انشر.', 'اضغط <b>إرسال بواتساب</b>: تفتح رسالة جاهزة لكل معلم برابطه الخاص، ثم تنتقل المنصة للتالي.', 'تابع من أكمل ومن لم يكمل، وذكّر المتأخرين، ونزّل الكشف PDF.']},
   {t:'استخدام المعلم', s:['يفتح رابطه الخاص ويكتب آخر 4 أرقام من جواله.', 'يقرأ التعميم، ثم يضغط «تم الاطلاع» أو يوقّع بإصبعه.', 'ينزّل نسخته PDF، ويجد تعاميمه السابقة في الرابط نفسه.']},
+  {t:'التثبيت على الآيباد والآيفون', s:INS.ios},
+  {t:'التثبيت على أندرويد', s:INS.android},
   {t:'إذا نسيت كلمة المرور', s:[`افتح مشروعك في ${ltr('script.google.com')} بحساب المدرسة.`, `اختر الدالة ${ltr('resetPassword')} من الأعلى واضغط <b>تشغيل</b>.`, 'تجد كلمة المرور الجديدة في <b>سجل التنفيذ</b>.']},
   {t:'إذا صدر تحديث للكود', s:['افتح مشروعك نفسه، والصق الكود الجديد مكان القديم، واحفظ.', 'اضغط <b>نشر</b> (Deploy) ثم <b>إدارة عمليات النشر</b> (Manage deployments) ثم علامة القلم.', 'من خانة الإصدار اختر <b>إصدار جديد</b> (New version) ثم <b>نشر</b>. لا تختر «عملية نشر جديدة»، حتى تبقى روابط المعلمين تعمل.']}
 ];
@@ -154,11 +184,12 @@ function guideBind(el) {
 /* ===== البداية والتركيب ===== */
 function landing() {
   head(); clearInterval(poll);
-  const saved = ls('admin');
-  app.innerHTML = `<section class="hero"><div><div><h1>تعاميم المدرسة تصل المعلم وتعود موقّعة</h1><p>أرسل التعميم أو الإقرار برابط، ويطّلع المعلم أو يوقّع بإصبعه من جواله وينزّل نسخته. وترى أمامك من وقّع ومن لم يوقّع.</p><div class="row"><button class="b p" id="gI">ركّبها لمدرستك مجانًا</button><button class="b" id="gT" style="background:none;color:#fff;border-color:#fff">جرّبها قبل التركيب</button></div>${saved ? '<p style="margin:14px 0 0"><button class="b s" id="gA">دخول المسؤول لمدرستك</button></p>' : ''}</div>
+  const saved = ls('admin'), mine = Object.keys(ls('me') || {}).filter(d => DEP.test(d)).pop();
+  app.innerHTML = `<section class="hero"><div><div><h1>تعاميم المدرسة تصل المعلم وتعود موقّعة</h1><p>أرسل التعميم أو الإقرار برابط، ويطّلع المعلم أو يوقّع بإصبعه من جواله وينزّل نسخته. وترى أمامك من وقّع ومن لم يوقّع.</p><div class="row"><button class="b p" id="gI">ركّبها لمدرستك مجانًا</button><button class="b" id="gT" style="background:none;color:#fff;border-color:#fff">جرّبها قبل التركيب</button></div>${saved || mine ? `<div class="row" style="margin-top:14px">${mine ? '<button class="b s" id="gM">تعاميمي</button>' : ''}${saved ? '<button class="b s" id="gA">دخول المسؤول لمدرستك</button>' : ''}</div>` : ''}${installed() && !mine && !saved ? '<form id="gF" style="margin-top:18px;max-width:460px"><label for="gL">لديك رابط من مدرستك؟ الصقه هنا</label><input id="gL" dir="ltr" autocomplete="off"><div id="gE"></div><button class="b p" id="gB" style="margin-top:8px">فتح</button></form>' : ''}</div>
   <div class="paper"><p><b>إقرار بالاطلاع على لائحة الاختبارات</b></p><p>أقر بأنني اطلعت على ما ورد في التعميم وألتزم بالعمل بموجبه.</p>${sigSvg(DSIG[0])}<p style="border-top:1px solid #c1b489;padding-top:8px;margin:8px 0 0"><span class="tag" style="background:#e0f4ea;color:#067a4c">وقّع</span> مثال توضيحي</p></div></div></section>
   <div class="wrap"><div class="g2" style="gap:14px"><div class="c"><h3>المسؤول</h3><p>يضيف المعلمين يدويًا أو من ملف Excel، ثم يكتب التعميم أو يرفعه PDF أو صورة، ويرسل لكل معلم رابطه عبر واتساب.</p></div><div class="c"><h3>المعلم</h3><p>يفتح رابطه ويتحقق بآخر 4 أرقام من جواله، ثم يضغط «تم الاطلاع» أو يوقّع بإصبعه، وينزّل نسخته. ويجد تعاميمه السابقة في الرابط نفسه.</p></div><div class="c"><h3>بيانات مدرستك</h3><p>تُحفظ في حساب Google الخاص بمدرستك فقط. لا تصل إلى مطوّر المنصة ولا إلى أي مدرسة أخرى.</p></div></div></div>`;
-  $('#gI').onclick = install; run($('#gT'), demo); if (saved) $('#gA').onclick = () => adminStart(saved);
+  $('#gI').onclick = install; run($('#gT'), demo); if (saved) $('#gA').onclick = () => adminStart(saved); if (mine) $('#gM').onclick = () => teacherStart(mine, '', '');
+  if ($('#gF')) { formGo('#gF', '#gB'); run($('#gB'), async () => { const h = ($('#gL').value.split('#')[1] || '').trim(); if (!/^[as]=[A-Za-z0-9_-]{20,}/.test(h)) throw new Error('الرابط غير صحيح. انسخه كاملًا من رسالة المدرسة.'); location.hash = h; }, '#gE'); }
 }
 function install() {
   head(); app.innerHTML = `<div class="wrap" style="max-width:760px"><button class="b s" id="bk">رجوع</button><h2 style="margin-top:14px">تركيب المنصة لمدرستك</h2><p>تحتاج كمبيوترًا وحساب Gmail، ويفضّل حساب خاص بالمدرسة. تركّبها مرة واحدة فقط.</p>
@@ -171,7 +202,7 @@ function install() {
 async function adminStart(d, strict) {
   const old = dep; dep = d; let h; if (!strict) wait();
   try { h = await api('hello'); } catch (e) { if (strict) { dep = old; throw e; } head(); app.innerHTML = `<div class="wrap nar"><div class="c"><div class="m e">${esc(e.message)}</div><div class="row"><button class="b p" id="rt">إعادة المحاولة</button><button class="b" id="hm">الصفحة الرئيسية</button></div></div></div>`; $('#rt').onclick = () => adminStart(d); $('#hm').onclick = landing; return; }
-  if (d !== 'demo') { ls('admin', d); try { history.replaceState(null, '', '#a=' + d); } catch (e) {} }
+  if (d !== 'demo') { ls('admin', d); setLast('a', d); try { history.replaceState(null, '', '#a=' + d); } catch (e) {} }
   if (!h.claimed) return claimV();
   head(h); if (sess) return loadAdmin(); loginV();
 }
@@ -179,6 +210,7 @@ function claimV() {
   head(); app.innerHTML = `<div class="wrap nar"><form class="c" id="cF"><h2>نجح الربط. عرّف مدرستك</h2><label for="cS">اسم المدرسة</label><input id="cS" required maxlength="120"><label for="cE">إدارة التعليم <small>(اختياري)</small></label><input id="cE" maxlength="120" placeholder="الإدارة العامة للتعليم بمحافظة …"><label for="cN">اسم مدير المدرسة <small>(يظهر في كشف التوقيعات)</small></label><input id="cN" maxlength="80"><label for="cP">كلمة مرور المسؤول <small>(8 خانات على الأقل، واحفظها)</small></label><input id="cP" type="password" autocomplete="new-password"><label for="cQ">أعد كتابتها</label><input id="cQ" type="password" autocomplete="new-password"><div id="cM"></div><button class="b p w" id="cB" style="margin-top:14px">بدء الاستخدام</button></form></div>`;
   formGo('#cF', '#cB'); run($('#cB'), async () => { if ($('#cP').value !== $('#cQ').value) throw new Error('كلمتا المرور غير متطابقتين'); setSess(await api('claim', {school:$('#cS').value, edu:$('#cE').value, principal:$('#cN').value, pass:$('#cP').value})); tab = 'teachers'; await loadAdmin(); }, '#cM');
 }
+const setLast = (r, d) => { if (d !== 'demo') ls('last', {r, d}); };
 const setSess = r => { sess = r.session; if (dep !== 'demo') sst('sess', dep + '|' + sess); };
 function loginV(err) {
   clearInterval(poll); app.innerHTML = `<div class="wrap" style="max-width:460px"><form class="c" id="lF"><h2>دخول المسؤول</h2><label for="lP">كلمة المرور</label><input id="lP" type="password" autocomplete="current-password"><div id="lM">${err ? `<div class="m e">${esc(err)}</div>` : ''}</div><button class="b p w" id="lB" style="margin-top:12px">دخول</button><p class="mut" style="margin:12px 0 0">نسيتها؟ افتح مشروعك في <span dir="ltr">script.google.com</span>، واختر الدالة <span dir="ltr">resetPassword</span> واضغط «تشغيل»، ثم انظر كلمة المرور الجديدة في «سجل التنفيذ».</p></form></div>`;
@@ -338,7 +370,7 @@ function setV() {
 }
 
 /* ===== المعلم ===== */
-const me = () => (dep === 'demo' ? demoMe : (ls('me') || {}))[dep] || null, setMe = o => { if (dep === 'demo') { demoMe[dep] = o; return; } const m = ls('me') || {}; m[dep] = o; ls('me', m); };
+const me = () => (dep === 'demo' ? demoMe : (ls('me') || {}))[dep] || null, setMe = o => { if (dep === 'demo') { demoMe[dep] = o; return; } const m = ls('me') || {}; m[dep] = o; ls('me', m); setLast('t', dep); };
 const demoMe = {}; let TH = null;
 async function teacherStart(d, t, cid) {
   clearInterval(poll); dep = d; if (d === 'demo' && !GS) { dep = ''; return landing(); }
@@ -353,7 +385,7 @@ function tVerify(m, cid) {
   app.innerHTML = `<div class="wrap" style="max-width:460px"><form class="c" id="vF"><h2>التحقق</h2><label for="vV">آخر 4 أرقام من جوالك المسجل لدى المدرسة</label><input id="vV" inputmode="numeric" maxlength="4" autocomplete="off" dir="ltr" style="text-align:center;font-size:26px;font-weight:800">${dep === 'demo' ? '<p class="mut">في التجربة اكتب: 0000</p>' : ''}<div id="vM"></div><button class="b p w" id="vB" style="margin-top:12px">دخول</button></form></div>`;
   formGo('#vF', '#vB'); run($('#vB'), async () => { const v = digits($('#vV').value); if (v.length !== 4) throw new Error('اكتب 4 أرقام'); const n = {t:m.t, v}; await tLoad(n, cid); setMe(n); }, '#vM'); $('#vV').focus();
 }
-async function tLoad(m, cid) { TH = await api('tHome', m); TH.m = m; S = TH.settings; head(S); if (cid && TH.items.some(x => x.cid === cid)) return tOpen(cid); tHomeV(); }
+async function tLoad(m, cid) { TH = await api('tHome', m); TH.m = m; S = TH.settings; setLast('t', dep); head(S); if (cid && TH.items.some(x => x.cid === cid)) return tOpen(cid); tHomeV(); }
 function tHomeV() {
   const nw = TH.items.filter(c => !c.doneAt && c.status === 'open'), old = TH.items.filter(c => !nw.includes(c));
   const li = c => `<button class="c cc" data-c="${esc(c.cid)}"><span class="row"><span class="tag">${KIND[c.kind]}</span>${c.doneAt ? `<span class="tag g">${c.kind === 'sign' ? 'وقّعته' : 'اطّلعت عليه'}</span>` : c.status === 'closed' ? '<span class="tag x">مغلق</span>' : chipDue(c)}</span><b>${esc(c.title)}</b><span class="mut">${esc(c.hdate || greg(pD(c.gdate)))}</span></button>`;
@@ -396,6 +428,8 @@ async function route() {
   if (s && (s === 'demo' || DEP.test(s))) return teacherStart(s, /^[a-f0-9]{40}$/.test(q.get('t') || '') ? q.get('t') : '', q.get('c') || '');
   if (a && DEP.test(a)) { const sv = ls('admin'); if (sv && sv !== a) { landing(); if (!await ask('هذا الرابط لخادم مدرسة غير المدرسة المحفوظة على هذا الجهاز. لا تكمل ولا تكتب كلمة مرورك إلا إذا كنت تعرف مصدره.', 'أعرف المصدر، أكمل', true)) return; }
     const x = (sst('sess') || '').split('|'); sess = x[0] === a ? x[1] : ''; dep = a; return adminStart(a).catch(e => { if (!/الجلسة/.test(e.message)) note(e.message); }); }
+  const l = ls('last'); // الفتح من الأيقونة المثبتة: آخر دور استُخدم على هذا الجهاز
+  if (!location.hash && installed() && l && DEP.test(l.d || '')) { if (l.r === 't') return teacherStart(l.d, '', ''); const x = (sst('sess') || '').split('|'); sess = x[0] === l.d ? x[1] : ''; return adminStart(l.d).catch(e => console.warn(e)); }
   landing();
 }
 addEventListener('hashchange', route); route();
